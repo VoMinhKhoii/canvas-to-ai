@@ -147,6 +147,15 @@ test('a lecture recorded once stays with other recordings, not on a card of its 
   assert.deepEqual(course.folders.map((f) => [f.title, f.sections.map((s) => s.title)]), [['Other recordings', ['Systems Architecture Online Lecture']]]);
 });
 
+test('a shared file named like a recording, but not a video, stays with the files', async () => {
+  const notes = { remoteItem: { ...recording.remoteItem, id: 'N1', name: 'Systems Architecture Online Lecture-20261111_090000-v2.pdf', shared: { ...recording.remoteItem.shared, sharedDateTime: daysAgo(8) } } };
+  const course = await scanOneDrive(fakeDrive({ ...baseRoutes, [`${MY}/_api/v2.0/me/drive/sharedWithMe?$top=200`]: { value: [notes, recording] } }), `${MY}/`);
+  assert.deepEqual(course.folders.map((f) => [f.title, f.sections.map((s) => s.title)]), [
+    ['Other recordings', ['Systems Architecture Online Lecture']], // recorded once: no series card
+    ['Files', ['From Tri Huynh']],
+  ]);
+});
+
 test('a class tab can show what was shared instead, read from the OneDrive host', async () => {
   const drive = fakeDrive(baseRoutes);
   const course = await scanOneDrive(drive, `${SITE}/sites/Class/Shared%20Documents/Forms/AllItems.aspx`, { shared: true });

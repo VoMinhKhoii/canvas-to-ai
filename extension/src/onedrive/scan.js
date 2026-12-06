@@ -214,8 +214,11 @@ export async function scanOneDrive(od, tabUrl, { shared: sharedView = false, onP
         const old = when(it) < yearAgo;
         const from = `From ${sharer(it)}`;
         if (it.folder) return { old, title: from, entries: [folderItem(it)] };
-        const meeting = recordingName(it.name)?.meeting;
-        if (meeting || isVideo(it.name)) return { old, recording: true, meeting, title: meeting ?? from, entries: await videoItems(it) };
+        // Only a video is a recording: a shared "…-20261110_143613-v2.pdf" is a file.
+        if (isVideo(it.name)) {
+          const meeting = recordingName(it.name)?.meeting;
+          return { old, recording: true, meeting, title: meeting ?? from, entries: await videoItems(it) };
+        }
         return { old, title: from, entries: [fileItem(it)] };
       }),
     );
