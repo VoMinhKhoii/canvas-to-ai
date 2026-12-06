@@ -90,7 +90,16 @@ export function folderCard(folder, sel, open) {
   </section>`;
 }
 
-export const folderCards = (course, sel, openIds) => course.folders.map((f) => folderCard(f, sel, openIds.has(f.id))).join('');
+// A class's files in OneDrive or Teams rarely hold its lecture recordings:
+// those are shared from the lecturer's OneDrive. The line under the cards
+// leads there, and is all a class with no files of its own shows.
+const sharedLine = (course) => {
+  if (course.root !== 'OneDrive') return '';
+  if (course.shared) return course.folders.length ? '' : '<p class="message">Nothing has been shared with you in OneDrive or Teams yet.</p>';
+  return `<p class="message">${course.folders.length ? '' : 'No files here yet. '}Lecture recordings are often shared from your lecturer's OneDrive.<br><button class="text-button" id="show-shared">Show what's shared with you</button></p>`;
+};
+
+export const folderCards = (course, sel, openIds) => course.folders.map((f) => folderCard(f, sel, openIds.has(f.id))).join('') + sharedLine(course);
 
 // "5 picked from Week 1", "12 picked from 3 weeks".
 export function pickedLine(sel) {
