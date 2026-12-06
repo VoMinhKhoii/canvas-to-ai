@@ -2,8 +2,9 @@
 // selection, and runs Copy text for AI, Download and Save with pictures.
 import { scanCourseInFull } from '../canvas/scan.js';
 import { tabCanvas, canvasFiles } from '../canvas/tab-adapter.js';
-import { scanOneDrive, ONEDRIVE_URL } from '../onedrive/scan.js';
+import { scanOneDrive, ONEDRIVE_URL, isVideo } from '../onedrive/scan.js';
 import { oneDrive, oneDriveFiles } from '../onedrive/adapter.js';
+import { steady } from '../canvas/steady.js';
 import { createPackBuilder } from '../pack/build.js';
 import { safe, pathAllocator } from '../pack/names.js';
 import { createSelection } from './selection.js';
@@ -109,7 +110,9 @@ function showTerms() {
   });
 }
 
-async function scan({ oneDrive = false } = {}) {
+// oneDrive: read a SharePoint tab even if a Canvas course is more recent.
+// shared: what was shared with the student, whatever folder the tab shows.
+async function scan({ oneDrive = false, shared = false } = {}) {
   if (state.busy) return;
   if (!agreed()) return showTerms(); // nothing is read from Canvas before that
   state.busy = true;
@@ -119,8 +122,8 @@ async function scan({ oneDrive = false } = {}) {
   Object.assign(state, { course: null, sel: null, open: new Set(), packs: null });
   forgetPack();
   try {
-    const tab = await findTab({ oneDrive });
-    if (ONEDRIVE_URL.test(tab?.url || '')) return await scanSharePoint(tab);
+    const tab = await findTab({ oneDrive: oneDrive || shared });
+    if (ONEDRIVE_URL.test(tab?.url || '')) return await scanSharePoint(tab, { shared });
     if (TEAMS_URL.test(tab?.url || '')) {
       $('course').textContent = 'OneDrive and Teams';
       $('code').textContent = '';
@@ -148,11 +151,9 @@ async function scan({ oneDrive = false } = {}) {
     message(`${why}<br><button class="text-button" id="retry">Try again</button>`);
     $('retry')?.addEventListener('click', scan);
   } finally {
-    // Download all of Canvas is for Canvas only. Downloading all of OneDrive
-    // would take every lecture video (gigabytes): pick what to download there.
-    // Set after every scan, so a scan that found nothing shows them again.
-    const oneDriveShown = state.course?.root === 'OneDrive';
-    for (const action of ['all', 'course']) menu.querySelector(`[data-action="${action}"]`)?.toggleAttribute('hidden', oneDriveShown);
+    // Download all of Canvas is for Canvas only. Set after every scan, so a
+    // scan that found nothing shows it again.
+    menu.querySelector('[data-action="all"]')?.toggleAttribute('hidden', state.course?.root === 'OneDrive');
     state.busy = false;
     updateBar();
   }
@@ -167,11 +168,11 @@ function show(course, files) {
 }
 
 // A SharePoint tab: OneDrive, or a Teams channel's files opened in SharePoint.
-async function scanSharePoint(tab) {
+// shared: what was shared with the student instead of the tab's folder.
+async function scanSharePoint(tab, { shared }) {
   $('course').textContent = 'OneDrive and Teams';
   $('code').textContent = new URL(tab.url).hostname;
-  const od = oneDrive();
-  show(await scanOneDrive(od, tab.url, { onProgress: (text) => setStatus(text) }), oneDriveFiles());
+  show(await scanOneDrive(steady(oneDrive()), tab.url, { shared, onProgress: (text) => setStatus(text) }), oneDriveFiles());
 }
 
 function redraw(folderId) {
@@ -194,6 +195,7 @@ function forgetPack() {
 }
 
 $('folders').addEventListener('click', (e) => {
+  if (e.target.closest('#show-shared')) return scan({ shared: true });
   const opener = e.target.closest('[data-open]');
   if (opener) {
     const id = opener.dataset.open;
@@ -296,8 +298,16 @@ document.addEventListener('click', (e) => !e.target.closest('#menu, #more') && c
 
 // Downloads keep the course's tree as Canvas shows it:
 // Canvas/<course>/<NN module>/<section>/<file>, pages as Markdown beside the files.
+// OneDrive's folders keep their own names (OneDrive/<team>/<folder>/…,
+// OneDrive/Shared with you/<meeting>/…): they have no module order to number.
 const rootOf = (course) => course.root ?? 'Canvas';
-const folderDir = (course, folder) => `${rootOf(course)}/${safe(course.name)}/${String(course.folders.indexOf(folder) + 1).padStart(2, '0')} ${safe(folder.title.replace(/\s*\/\s*/g, ' - '))}`; // "Week 1/Topic 1" → "Week 1 - Topic 1"
+const folderDir = (course, folder) => {
+  const number = course.root === 'OneDrive' ? '' : `${String(course.folders.indexOf(folder) + 1).padStart(2, '0')} `;
+  return `${rootOf(course)}/${safe(course.name)}/${number}${safe(folder.title.replace(/\s*\/\s*/g, ' - '))}`; // "Week 1/Topic 1" → "Week 1 - Topic 1"
+};
+// A OneDrive section is a folder's path below its card ("Lab/Solutions"): its
+// folders, as they are. A Canvas sub-header is one folder.
+const sectionDir = (course, title) => (course.root === 'OneDrive' ? title.split('/').map(safe).join('/') : safe(title));
 // A file already there is never replaced (it may be the student's own edit, or
 // another course of the same name): Chrome adds " (1)" to the new one.
 const download = (url, filename) => chrome.downloads.download({ url, filename, conflictAction: 'uniquify', saveAs: false });
@@ -331,7 +341,8 @@ async function saver(files, zipName) {
   };
 }
 
-async function downloadTree(course, files, packs, entries) {
+// videosLeftOut: how many videos "Download the whole course" did not take.
+async function downloadTree(course, files, packs, entries, { videosLeftOut = 0 } = {}) {
   const out = await saver(files, `${rootOf(course)} - ${safe(course.name)}.zip`);
   const wanted = entries.filter(({ item }) => !item.locked && item.kind !== 'link');
   const place = pathAllocator(); // files and pages share the folders: no name is used twice
@@ -345,7 +356,7 @@ async function downloadTree(course, files, packs, entries) {
   const jobs = wanted.map((entry) => ({ ...entry, lookup: entry.item.kind === 'page' ? null : limit(() => packs.meta(entry.item)).catch(() => null) }));
   for (const [n, { folder, section, item, lookup }] of jobs.entries()) {
     setStatus(`Downloading ${n + 1} of ${wanted.length}…`);
-    const dir = [folderDir(course, folder), section.title && safe(section.title)].filter(Boolean).join('/');
+    const dir = [folderDir(course, folder), section.title && sectionDir(course, section.title)].filter(Boolean).join('/');
     if (item.kind === 'page') {
       const path = place(dir, `${safe(item.title)}.md`, `page:${item.key}`);
       const md = `# ${item.title}\n\n${htmlToMd(item.html)}\n`;
@@ -376,7 +387,8 @@ async function downloadTree(course, files, packs, entries) {
     `${SAVES_FILES ? 'Downloading' : 'Saved'} ${saved} ${saved === 1 ? 'file' : 'files'}${pages ? ` and ${pages} ${pages === 1 ? 'page' : 'pages'}` : ''} to ${esc(out.where(`${rootOf(course)} › ${safe(course.name)}`))}.` +
       (locked ? ` ${locked} ${locked === 1 ? 'is' : 'are'} locked.` : '') +
       (tooBig ? ` ${tooBig} ${tooBig === 1 ? 'was' : 'were'} left out: the zip stops at ${MAX_ZIP / 1024 / 1024} MB, so download fewer weeks at a time.` : '') +
-      (skipped ? ` ${skipped} ${skipped === 1 ? 'link or locked item was' : 'links or locked items were'} skipped.` : ''),
+      (skipped ? ` ${skipped} ${skipped === 1 ? 'link or locked item was' : 'links or locked items were'} skipped.` : '') +
+      (videosLeftOut ? ` ${videosLeftOut} ${videosLeftOut === 1 ? 'video was' : 'videos were'} left out: pick ${videosLeftOut === 1 ? 'it' : 'them'} to download.` : ''),
     'done',
   );
 }
@@ -384,7 +396,15 @@ async function downloadTree(course, files, packs, entries) {
 // The ⋯ menu's actions. A scan can start while one runs: each keeps the
 // course it began with.
 const downloadPicked = ({ course, files, packs, sel }) => downloadTree(course, files, packs, sel.picked());
-const downloadCourse = ({ course, files, packs, sel }) => downloadTree(course, files, packs, sel.all());
+// OneDrive's whole course leaves its videos out: a term of lectures is tens of
+// gigabytes, and the size SharePoint lists for a recording can't be trusted
+// to warn first. Their transcripts are kept.
+function downloadCourse({ course, files, packs, sel }) {
+  const all = sel.all();
+  if (course.root !== 'OneDrive') return downloadTree(course, files, packs, all);
+  const kept = all.filter(({ item }) => !(item.kind === 'file' && isVideo(item.fileName)));
+  return downloadTree(course, files, packs, kept, { videosLeftOut: all.length - kept.length });
+}
 
 async function saveWithPictures({ course, files }) {
   const pack = await currentPack();

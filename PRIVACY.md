@@ -38,6 +38,9 @@ it then reads:
 
 - the list of files people shared with you, including Teams meeting recordings and their
   transcripts;
+- for each video, its sharing settings, only to see whether its owner blocked downloads (then the
+  panel links to it instead of offering a download that would fail). These settings can name the
+  people a video is shared with; the extension keeps none of it;
 - the folder open in your SharePoint or OneDrive tab (for example a Teams class's files), and the
   folders inside it;
 - the files and transcripts you pick, to convert or download them.
