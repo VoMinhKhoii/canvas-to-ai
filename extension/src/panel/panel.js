@@ -111,8 +111,10 @@ function showTerms() {
 }
 
 // oneDrive: read a SharePoint tab even if a Canvas course is more recent.
-// shared: what was shared with the student, whatever folder the tab shows.
-async function scan({ oneDrive = false, shared = false } = {}) {
+// shared: what was shared with the student, whatever folder the tab shows
+// (a OneDrive scan too). Used as a click handler, it gets an Event: neither.
+async function scan({ oneDrive: wantsOneDrive = false, shared = false } = {}) {
+  const oneDrive = wantsOneDrive || shared;
   if (state.busy) return;
   if (!agreed()) return showTerms(); // nothing is read from Canvas before that
   state.busy = true;
@@ -122,7 +124,7 @@ async function scan({ oneDrive = false, shared = false } = {}) {
   Object.assign(state, { course: null, sel: null, open: new Set(), packs: null });
   forgetPack();
   try {
-    const tab = await findTab({ oneDrive: oneDrive || shared });
+    const tab = await findTab({ oneDrive });
     if (ONEDRIVE_URL.test(tab?.url || '')) return await scanSharePoint(tab, { shared });
     if (TEAMS_URL.test(tab?.url || '')) {
       $('course').textContent = 'OneDrive and Teams';
@@ -149,7 +151,7 @@ async function scan({ oneDrive = false, shared = false } = {}) {
     // course in All Courses may still show visitors its syllabus).
     const why = e.status === 403 ? CLOSED_COURSE : esc(e.message); // error text can quote what Canvas sent: never markup
     message(`${why}<br><button class="text-button" id="retry">Try again</button>`);
-    $('retry')?.addEventListener('click', scan);
+    $('retry')?.addEventListener('click', () => scan({ oneDrive, shared })); // the same scan again
   } finally {
     // Download all of Canvas is for Canvas only. Set after every scan, so a
     // scan that found nothing shows it again.
