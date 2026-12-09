@@ -45,7 +45,7 @@ function fit(node, sizes) {
 
 let loaded;
 const pdfmake = () => (loaded ??= (async () => {
-  const [{ default: pdfMake }, { default: vfs }] = await Promise.all([import('pdfmake/build/pdfmake.min.js'), import('pdfmake/build/vfs_fonts.js')]);
+  const [{ default: pdfMake }, { default: vfs }] = await Promise.all([import('pdfmake/build/pdfmake.js'), import('pdfmake/build/vfs_fonts.js')]);
   pdfMake.addVirtualFileSystem(vfs);
   pdfMake.setUrlAccessPolicy(() => false); // the pictures are in the document already: nothing is fetched
   return pdfMake;
