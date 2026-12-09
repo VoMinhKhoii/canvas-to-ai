@@ -19,7 +19,7 @@
 		9B190C6C30979E0F003E89B5 /* SafariWebExtensionHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B190C6B30979E0F003E89B5 /* SafariWebExtensionHandler.swift */; };
 		9B190C8130979E10003E89B5 /* background.js in Resources */ = {isa = PBXBuildFile; fileRef = 9B190C7830979E10003E89B5 /* background.js */; };
 		9B190C8230979E10003E89B5 /* sidepanel.css in Resources */ = {isa = PBXBuildFile; fileRef = 9B190C7930979E10003E89B5 /* sidepanel.css */; };
-		9B190C8330979E10003E89B5 /* pdf.worker.min.mjs in Resources */ = {isa = PBXBuildFile; fileRef = 9B190C7A30979E10003E89B5 /* pdf.worker.min.mjs */; };
+		9B190C8330979E10003E89B5 /* pdf.worker.mjs in Resources */ = {isa = PBXBuildFile; fileRef = 9B190C7A30979E10003E89B5 /* pdf.worker.mjs */; };
 		9B190C8430979E10003E89B5 /* panel.js in Resources */ = {isa = PBXBuildFile; fileRef = 9B190C7B30979E10003E89B5 /* panel.js */; };
 		9B190C8530979E10003E89B5 /* tab-proxy.js in Resources */ = {isa = PBXBuildFile; fileRef = 9B190C7C30979E10003E89B5 /* tab-proxy.js */; };
 		9B190C8630979E10003E89B5 /* chunks in Resources */ = {isa = PBXBuildFile; fileRef = 9B190C7D30979E10003E89B5 /* chunks */; };
@@ -68,7 +68,7 @@
 		9B190C6D30979E0F003E89B5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		9B190C7830979E10003E89B5 /* background.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = background.js; path = "../../../extension/dist-safari/background.js"; sourceTree = "<group>"; };
 		9B190C7930979E10003E89B5 /* sidepanel.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; name = sidepanel.css; path = "../../../extension/dist-safari/sidepanel.css"; sourceTree = "<group>"; };
-		9B190C7A30979E10003E89B5 /* pdf.worker.min.mjs */ = {isa = PBXFileReference; lastKnownFileType = text; name = pdf.worker.min.mjs; path = "../../../extension/dist-safari/pdf.worker.min.mjs"; sourceTree = "<group>"; };
+		9B190C7A30979E10003E89B5 /* pdf.worker.mjs */ = {isa = PBXFileReference; lastKnownFileType = text; name = pdf.worker.mjs; path = "../../../extension/dist-safari/pdf.worker.mjs"; sourceTree = "<group>"; };
 		9B190C7B30979E10003E89B5 /* panel.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = panel.js; path = "../../../extension/dist-safari/panel.js"; sourceTree = "<group>"; };
 		9B190C7C30979E10003E89B5 /* tab-proxy.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "tab-proxy.js"; path = "../../../extension/dist-safari/tab-proxy.js"; sourceTree = "<group>"; };
 		9B190C7D30979E10003E89B5 /* chunks */ = {isa = PBXFileReference; lastKnownFileType = folder; name = chunks; path = "../../../extension/dist-safari/chunks"; sourceTree = "<group>"; };
@@ -152,7 +152,7 @@
 			children = (
 				9B190C7830979E10003E89B5 /* background.js */,
 				9B190C7930979E10003E89B5 /* sidepanel.css */,
-				9B190C7A30979E10003E89B5 /* pdf.worker.min.mjs */,
+				9B190C7A30979E10003E89B5 /* pdf.worker.mjs */,
 				9B190C7B30979E10003E89B5 /* panel.js */,
 				9B190C7C30979E10003E89B5 /* tab-proxy.js */,
 				9B190C7D30979E10003E89B5 /* chunks */,
@@ -268,7 +268,7 @@
 				9B190C8530979E10003E89B5 /* tab-proxy.js in Resources */,
 				9B190C8230979E10003E89B5 /* sidepanel.css in Resources */,
 				9B190C8830979E10003E89B5 /* manifest.json in Resources */,
-				9B190C8330979E10003E89B5 /* pdf.worker.min.mjs in Resources */,
+				9B190C8330979E10003E89B5 /* pdf.worker.mjs in Resources */,
 				9B190C8730979E10003E89B5 /* icons in Resources */,
 				9B190C8930979E10003E89B5 /* sidepanel.html in Resources */,
 				9B190C8430979E10003E89B5 /* panel.js in Resources */,

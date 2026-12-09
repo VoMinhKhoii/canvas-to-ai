@@ -34,7 +34,7 @@ const CLOSED_COURSE = 'Canvas only lets students in this course read it. You may
 const pdf = {
   async load() {
     const lib = await import('pdfjs-dist');
-    lib.GlobalWorkerOptions.workerSrc = chrome.runtime.getURL('pdf.worker.min.mjs');
+    lib.GlobalWorkerOptions.workerSrc = chrome.runtime.getURL('pdf.worker.mjs');
     return lib;
   },
   async renderPage(page) {
