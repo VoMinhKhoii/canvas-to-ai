@@ -18,7 +18,7 @@
 # The repo allows only GitHub-owned actions plus a short list (Settings > Actions >
 # General > "Allow ... select non-GitHub actions"). That list must name
 # `anthropics/claude-code-action@*` and `oven-sh/setup-bun@*` (the action uses it).
-# Without them every PR comment, even one this job skips, ends in a startup_failure
+# Without them every issue or PR comment, even one this job skips, ends in a startup_failure
 # run and a "Run failed" email.
 #
 # Output, per round:
