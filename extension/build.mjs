@@ -11,17 +11,23 @@ const common = { bundle: true, target: 'chrome120', logLevel: 'info', legalComme
 
 // The Chrome Web Store removes items with obfuscated code, and its review read a
 // minified pdfmake as obfuscated (warning "Red Titanium", December 2026). So nothing
-// is minified, every library comes in its readable build, and the one line in
-// pdfmake's bundle that spells a string in pieces (core-js's old-IE iframe fallback
-// for Object.create, never run in Chrome) is written out in full.
-const PIECED = "var JS = 'java' + SCRIPT + ':';";
+// is minified and every library comes in its readable build. The review then
+// rejected 0.9.1 for core-js's old-IE fallback for Object.create inside pdfmake's
+// bundle: it writes a <script> tag, built from pieces, into an ActiveX document or a
+// javascript: iframe. Chrome and Safari have Object.create, so it never runs; the
+// build cuts it out and leaves Object.create(null) in its place.
+const IE_START = "var GT = '>';\nvar LT = '<';\nvar PROTOTYPE = 'prototype';\nvar SCRIPT = 'script';\n";
+const IE_END = 'hiddenKeys[IE_PROTO] = true;';
+const NO_IE = "var PROTOTYPE = 'prototype';\nvar IE_PROTO = sharedKey('IE_PROTO');\nvar EmptyConstructor = function () { /* empty */ };\nvar NullProtoObject = function () { return Object.create(null); };\n\n";
 const readable = {
   name: 'readable',
   setup(b) {
     b.onLoad({ filter: /pdfmake[\\/]build[\\/]pdfmake\.js$/ }, ({ path }) => {
       const src = readFileSync(path, 'utf8');
-      if (src.split(PIECED).length !== 2) throw new Error(`pdfmake.js no longer has exactly one ${PIECED} Check the new build for pieced strings by hand.`);
-      return { contents: src.replace(PIECED, "var JS = 'javascript:';"), loader: 'js' };
+      const start = src.indexOf(IE_START);
+      const end = src.indexOf(IE_END, start);
+      if (start < 0 || end < 0 || src.indexOf(IE_START, start + 1) >= 0) throw new Error("pdfmake.js no longer has core-js's old-IE Object.create fallback where the build expects it. Check the new build by hand.");
+      return { contents: src.slice(0, start) + NO_IE + src.slice(end), loader: 'js' };
     });
   },
 };
@@ -39,10 +45,12 @@ for (const f of ['sidepanel.html', 'sidepanel.css']) cpSync(`src/panel/${f}`, `d
 for (const size of [16, 32, 48, 128]) cpSync(`src/icons/icon-${size}.png`, `dist/icons/icon-${size}.png`);
 cpSync('node_modules/pdfjs-dist/build/pdf.worker.mjs', 'dist/pdf.worker.mjs');
 
-// Nothing minified or pieced together reaches the package.
+// Nothing minified, pieced together or writing script tags reaches the package.
 for (const f of readdirSync('dist', { recursive: true }).filter((f) => /\.m?js$/.test(f))) {
   if (/\.min\./.test(f)) throw new Error(`dist/${f} is a minified build: use the library's readable one`);
-  if (/['"]java['"]\s*\+/.test(readFileSync(`dist/${f}`, 'utf8'))) throw new Error(`dist/${f} builds "javascript" from pieces`);
+  const js = readFileSync(`dist/${f}`, 'utf8');
+  if (/['"]java['"]\s*\+/.test(js)) throw new Error(`dist/${f} builds "javascript" from pieces`);
+  if (/NullProtoObjectVia|LT \+ SCRIPT/.test(js)) throw new Error(`dist/${f} has core-js's old-IE Object.create fallback`);
 }
 
 // Safari has neither a side panel nor a downloads API: its manifest leaves them
