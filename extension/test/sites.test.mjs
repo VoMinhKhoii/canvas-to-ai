@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findCanvasTab, siteOrigin, looksLikeCanvas, allowSite } from '../src/panel/sites.js';
+import { findCanvasTab, findScanTab, siteOrigin, looksLikeCanvas, allowSite } from '../src/panel/sites.js';
 import { isCanvasFileUrl, fileDetails } from '../src/canvas/file.js';
 
 // Chrome with these granted origins and these tabs ({ id, url, active, lastAccessed }).
@@ -17,7 +17,7 @@ function fakeChrome(origins, tabs, { grant = true } = {}) {
       remove: async ({ origins: o }) => (removed.push(...o), true),
     },
     tabs: {
-      query: async ({ active, url }) => tabs.filter((t) => (!active || t.active) && [url].flat().some((p) => glob(p).test(t.url))),
+      query: async ({ active, url }) => tabs.filter((t) => (!active || t.active) && (!url || [url].flat().some((p) => glob(p).test(t.url)))),
     },
   };
   return globalThis.chrome;
@@ -69,6 +69,30 @@ test('sites: a Canvas the panel opened serves its own files; others still do not
 test('sites: a wildcard grant ("on all sites") is not a Canvas', async () => {
   fakeChrome([...BUILT_IN, 'https://*/*'], [{ id: 1, url: 'https://github.com/courses/12', active: true }]);
   assert.equal(await findCanvasTab(COURSE), undefined);
+});
+
+const WITH_ONEDRIVE = [...BUILT_IN, 'https://*.sharepoint.com/*', 'https://*.teams.microsoft.com/*', 'https://*.teams.cloud.microsoft/*'];
+const ONEDRIVE_TAB = { id: 2, url: 'https://school-my.sharepoint.com/my', lastAccessed: 5 };
+
+test('sites: on the Canvas dashboard, a OneDrive tab behind it is not read', async () => {
+  const dashboard = { id: 1, url: 'https://school.instructure.com/', active: true, lastAccessed: 9 };
+  fakeChrome(WITH_ONEDRIVE, [dashboard, ONEDRIVE_TAB]);
+  assert.equal(await findScanTab(), undefined); // "Open a course in Canvas"
+  assert.equal((await findScanTab({ oneDrive: true })).id, 2); // ⋯ › OneDrive and Teams still reads it
+  fakeChrome(WITH_ONEDRIVE, [dashboard, ONEDRIVE_TAB, { id: 3, url: 'https://school.instructure.com/courses/42', lastAccessed: 1 }]);
+  assert.equal((await findScanTab()).id, 3); // the course tab behind the dashboard, older than OneDrive or not
+});
+
+test('sites: the active OneDrive or Teams tab is read; from any other tab, the most recent course or OneDrive', async () => {
+  const course = { id: 3, url: 'https://school.instructure.com/courses/42', lastAccessed: 7 };
+  fakeChrome(WITH_ONEDRIVE, [{ ...ONEDRIVE_TAB, active: true }, course]);
+  assert.equal((await findScanTab()).id, 2);
+  fakeChrome(WITH_ONEDRIVE, [{ id: 4, url: 'https://teams.microsoft.com/v2/', active: true }, course]);
+  assert.equal((await findScanTab()).id, 4);
+  fakeChrome(WITH_ONEDRIVE, [{ id: 5, url: 'https://www.youtube.com/', active: true }, ONEDRIVE_TAB, course]);
+  assert.equal((await findScanTab()).id, 3);
+  fakeChrome(WITH_ONEDRIVE, [{ id: 5, url: 'https://www.youtube.com/', active: true }, ONEDRIVE_TAB, { ...course, lastAccessed: 1 }]);
+  assert.equal((await findScanTab()).id, 2);
 });
 
 test('sites: what the student types becomes an https origin', () => {
