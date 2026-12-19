@@ -12,10 +12,9 @@ import { limiter } from '../limit.js';
 import { htmlToMd } from '../pack/formats/html-to-md.js';
 import { folderCards, folderCard, pickedLine, loadingCards, termsCard, ownSiteForm, esc } from './view.js';
 import { exportFlow } from './export-panel.js';
-import { findCanvasTab, siteOrigin, allowSite } from './sites.js';
+import { findTab, COURSE_ID, SHAREPOINT_TABS, TEAMS_URL, siteOrigin, allowSite } from './sites.js';
 
 const $ = (id) => document.getElementById(id);
-const COURSE_ID = /^\/courses\/(\d+)/;
 const COPY_LABEL = 'Copy text for AI';
 // Chrome saves files itself (chrome.downloads); Safari has no downloads API.
 const SAVES_FILES = Boolean(chrome.downloads);
@@ -23,9 +22,7 @@ const SAFARI_SITES = '<br><br>If it is open: in Safari, allow Canvas to AI on yo
 // OneDrive and Teams (SharePoint): an optional permission, asked for from ⋯ › OneDrive and Teams.
 // Wildcards only: sites.js counts an exact-origin grant as a Canvas site.
 // "*.teams.microsoft.com" also matches teams.microsoft.com itself.
-const SHAREPOINT_TABS = ['https://*.sharepoint.com/*'];
 const SHAREPOINT = { origins: [...SHAREPOINT_TABS, 'https://*.teams.microsoft.com/*', 'https://*.teams.cloud.microsoft/*'] };
-const TEAMS_URL = /^https:\/\/([^/]+\.)?teams\.(microsoft\.com|cloud\.microsoft)\//;
 const TEAMS_HINT = 'Teams keeps a class\'s files in SharePoint, where Canvas to AI reads them. In Teams, open the class channel, then <b>Files › Open in SharePoint</b>, and press <b>Scan again</b> in that tab.<br><br>For lecture recordings and files people shared with you, open your <b>OneDrive</b> and press <b>Scan again</b>.';
 const ONEDRIVE_HINT = 'Open your OneDrive in a tab for lecture recordings and files people shared with you, then press <b>Scan again</b>.<br><br>Teams keeps a class\'s files in SharePoint: in Teams, open the channel, then <b>Files › Open in SharePoint</b>, and press <b>Scan again</b>.';
 const CLOSED_COURSE = 'Canvas only lets students in this course read it. You may see its syllabus, but its modules and files are closed. If the course has a <b>Join this Course</b> button, join and scan again.';
@@ -47,20 +44,6 @@ const pdf = {
 };
 
 const state = { course: null, sel: null, open: new Set(), files: null, packs: null, busy: false, pack: null };
-
-// The tab to read: the active tab if it is a Canvas course, a SharePoint page
-// (OneDrive, Teams files) or Teams, else the most recently used Canvas course
-// or SharePoint tab. Chrome shows the extension a SharePoint or Teams tab's
-// address only once the student allowed OneDrive and Teams. oneDrive:
-// SharePoint and Teams tabs only. Safari has no lastAccessed: a tab shown in a
-// window comes first.
-async function findTab({ oneDrive = false } = {}) {
-  const course = oneDrive ? null : await findCanvasTab(COURSE_ID); // also lets its site serve downloads (sites.js)
-  const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (active && (active.id === course?.id || ONEDRIVE_URL.test(active.url || '') || TEAMS_URL.test(active.url || ''))) return active;
-  const sharepoint = await chrome.tabs.query({ url: SHAREPOINT_TABS });
-  return [course, ...sharepoint].filter(Boolean).sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0) || b.active - a.active)[0];
-}
 
 // The school's own Canvas address, typed into ownSiteForm().
 function askForOwnSite() {
