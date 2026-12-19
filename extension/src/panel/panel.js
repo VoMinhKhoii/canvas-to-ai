@@ -12,7 +12,7 @@ import { limiter } from '../limit.js';
 import { htmlToMd } from '../pack/formats/html-to-md.js';
 import { folderCards, folderCard, pickedLine, loadingCards, termsCard, ownSiteForm, esc } from './view.js';
 import { exportFlow } from './export-panel.js';
-import { findTab, COURSE_ID, SHAREPOINT_TABS, TEAMS_URL, siteOrigin, allowSite } from './sites.js';
+import { findScanTab, COURSE_ID, SHAREPOINT_TABS, TEAMS_URL, siteOrigin, allowSite } from './sites.js';
 
 const $ = (id) => document.getElementById(id);
 const COPY_LABEL = 'Copy text for AI';
@@ -107,7 +107,7 @@ async function scan({ oneDrive: wantsOneDrive = false, shared = false } = {}) {
   Object.assign(state, { course: null, sel: null, open: new Set(), packs: null });
   forgetPack();
   try {
-    const tab = await findTab({ oneDrive });
+    const tab = await findScanTab({ oneDrive });
     if (ONEDRIVE_URL.test(tab?.url || '')) return await scanSharePoint(tab, { shared });
     if (TEAMS_URL.test(tab?.url || '')) {
       $('course').textContent = 'OneDrive and Teams';

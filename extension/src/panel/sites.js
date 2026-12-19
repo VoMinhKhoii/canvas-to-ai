@@ -1,6 +1,7 @@
 // The Canvas sites the extension may read: every *.instructure.com, and each
 // Canvas on a school's own address (canvas.school.edu) the student allowed.
 // Chrome's granted host permissions are the list: nothing else is stored.
+// And the tab a scan reads (findScanTab).
 import { allowFileSite } from '../canvas/file.js';
 import { ONEDRIVE_URL } from '../onedrive/scan.js';
 
@@ -38,15 +39,14 @@ export const TEAMS_URL = /^https:\/\/([^/]+\.)?teams\.(microsoft\.com|cloud\.mic
 // or SharePoint tab. In Canvas off a course page (the dashboard), that is the
 // course tab behind it or none: never a OneDrive tab in the background. Chrome
 // shows the extension a SharePoint or Teams tab's address only once the
-// student allowed OneDrive and Teams. oneDrive: SharePoint and Teams tabs
-// only. Safari has no lastAccessed: a tab shown in a window comes first.
-export async function findTab({ oneDrive = false } = {}) {
+// student allowed OneDrive and Teams. oneDrive: SharePoint and Teams tabs only.
+export async function findScanTab({ oneDrive = false } = {}) {
   const course = oneDrive ? null : await findCanvasTab(COURSE_ID); // also lets its site serve downloads
   const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (active && (active.id === course?.id || ONEDRIVE_URL.test(active.url || '') || TEAMS_URL.test(active.url || ''))) return active;
   if (!oneDrive && (await chrome.tabs.query({ active: true, currentWindow: true, url: await canvasSites() })).length) return course;
   const sharepoint = await chrome.tabs.query({ url: SHAREPOINT_TABS });
-  return [course, ...sharepoint].filter(Boolean).sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0) || b.active - a.active)[0];
+  return latest([course, ...sharepoint].filter(Boolean));
 }
 
 // Another tab of the same Canvas site, when the one in use closes.
